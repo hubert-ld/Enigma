@@ -6,23 +6,51 @@ ALPHABET = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
 class EnigmaMachine():
 
-    def __init__(self, idRot, idRef, pairs=[("A","A"), ("B","B")], rotorsPos=[0,0,0]):
-        self.FIRST_PARAMS = {"idRot":idRot, "idRef":idRef, "pairs":pairs, "rotorsPos":rotorsPos}
+    def __init__(self, idRot, idRef, pairs=None, rotorsPos=None):
+        if not isinstance(idRot, (list, tuple)) or len(idRot) != 3:
+            raise ValueError("La machine requiert exactement trois identifiants de rotor.")
+        if rotorsPos is None:
+            rotorsPos = [0, 0, 0]
+        if not isinstance(rotorsPos, (list, tuple)) or len(rotorsPos) != 3:
+            raise ValueError("La machine requiert exactement trois positions de rotor.")
+        if any(
+            not isinstance(position, int)
+            or isinstance(position, bool)
+            or not 0 <= position < len(ALPHABET)
+            for position in rotorsPos
+        ):
+            raise ValueError("Les positions des rotors doivent être des entiers entre 0 et 25.")
+
+        if pairs is None:
+            pairs = []
+        self.FIRST_PARAMS = {
+            "idRot": list(idRot),
+            "idRef": idRef,
+            "pairs": list(pairs),
+            "rotorsPos": list(rotorsPos),
+        }
         self.rotors = Rotors(idRot, rotorsPos)
         self.refl = Reflector(idRef)
-        if pairs:
-            numericalPairs = []
-            for pair in pairs:
-                numPair = (ALPHABET.index(pair[0].upper()),ALPHABET.index(pair[1].upper())) # Transforme la pair alphabétique en une pair numérique 
-                numericalPairs.append(numPair)
-            self.plugBoard = Plugboard(numericalPairs)
-        else: self.plugBoard = Plugboard([(0,0)])
+        numericalPairs = []
+        for pair in pairs:
+            if not isinstance(pair, tuple) or len(pair) != 2:
+                raise ValueError("Chaque paire doit contenir exactement deux lettres.")
+            first, second = pair
+            if not isinstance(first, str) or not isinstance(second, str):
+                raise ValueError("Chaque connexion du plugboard doit être une paire de lettres.")
+            first, second = first.upper(), second.upper()
+            if first not in ALPHABET or second not in ALPHABET:
+                raise ValueError("Les connexions du plugboard doivent utiliser les lettres A à Z.")
+            numericalPairs.append((ALPHABET.index(first), ALPHABET.index(second)))
+        self.plugBoard = Plugboard(numericalPairs)
 
     def reset(self):
         self.rotors = Rotors(self.FIRST_PARAMS["idRot"], self.FIRST_PARAMS["rotorsPos"])
 
     def encryptLetter(self, letter):
-        indexLetter = ALPHABET.index(letter)
+        if not isinstance(letter, str) or len(letter) != 1 or letter.upper() not in ALPHABET:
+            raise ValueError("encryptLetter attend une lettre entre A et Z.")
+        indexLetter = ALPHABET.index(letter.upper())
         indexLetter = self.plugBoard.changeLetter(indexLetter) # On change la lettre selon le plugBoard au départ
         indexLetter = self.rotors.runThrough(indexLetter, dansSensAller=True) # Premier Passage
         indexLetter = self.refl.reflect(indexLetter) # Réflecteur

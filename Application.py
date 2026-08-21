@@ -1,9 +1,12 @@
-from tkinter import Tk, Canvas, StringVar, OptionMenu, IntVar, Entry, Button, Text, END
+from pathlib import Path
+from platform import system
+from tkinter import Tk, Canvas, StringVar, OptionMenu, IntVar, Entry, Button, Text, END, TclError
 from EnigmaMachine import EnigmaMachine
 from package.Plugboard import Plugboard
 
 #! Constantes
 ALPHABET = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+BASE_DIR = Path(__file__).resolve().parent
 RAYON_VOYANT = 30
 DISTANCE_ENTRE_VOYANT = 3*RAYON_VOYANT
 BG_FOND = "#5A2E00"
@@ -11,8 +14,12 @@ BG_COLOR_INACTIF = "#FFFFFF"
 BG_COLOR_ACTIF = "#FFFF00"
 OUTLINE_COLOR_INACTIF = "#000000"
 WIDTH_OUTLINE_VOYANT = 5
-FONT_VOYANT = ('Helvetica', 36, 'bold')
-FONT_LABELS = ('Helvetica', 36, 'bold')
+FONT_FAMILY = {
+    "Windows": "Segoe UI",
+    "Darwin": "Helvetica",
+}.get(system(), "DejaVu Sans")
+FONT_VOYANT = (FONT_FAMILY, 36, 'bold')
+FONT_LABELS = (FONT_FAMILY, 36, 'bold')
 IS_ENCIPHERING = False
 
 PARAMS = {"RotorIDs":["I", "II", "III"], "ReflectorID":"UKW A", "RotorPositions":[0,0,0], "Pairs":"AA"}
@@ -36,14 +43,35 @@ def toggle_fullscreen(event=None):
 
 def end_fullscreen(event=None):
     fen.attributes("-fullscreen", False)
-    fen.state("zoomed")
+    maximize_window(fen)
+
+
+def maximize_window(root):
+    """Maximise la fenêtre avec les API disponibles selon le système."""
+    try:
+        root.state("zoomed")
+    except TclError:
+        try:
+            root.attributes("-zoomed", True)
+        except TclError:
+            pass
+
+
+def set_app_icon(root):
+    """Définit l'icône lorsqu'une ressource compatible est disponible."""
+    icon_path = BASE_DIR / "res" / "icon.ico"
+    if icon_path.is_file() and root.tk.call("tk", "windowingsystem") == "win32":
+        try:
+            root.iconbitmap(str(icon_path))
+        except TclError:
+            pass
 
 class Voyant():
     """
     Classe d'un voyant
     """
 
-    listeVoyants = []
+    listeVoyants = {}
 
     def __init__(self, x, y, letter, canvas):
         # Récupère l'emplacement du voyant et la lettre qu'il affiche
@@ -52,7 +80,7 @@ class Voyant():
         self.letter = letter
         self.cercle = canvas.create_oval(x-RAYON_VOYANT, y-RAYON_VOYANT, x+RAYON_VOYANT, y+RAYON_VOYANT, fill=BG_COLOR_INACTIF, outline=OUTLINE_COLOR_INACTIF, width=WIDTH_OUTLINE_VOYANT)
         self.label = canvas.create_text(x,y,fill=OUTLINE_COLOR_INACTIF, text=letter.upper(), font=FONT_VOYANT)
-        Voyant.listeVoyants.append(self)
+        Voyant.listeVoyants[letter.upper()] = self
 
     def activate(self):
         """
@@ -71,7 +99,7 @@ class Voyant():
         """
         Fonction statique desactivant tous les voyants
         """
-        for voyant in Voyant.listeVoyants:
+        for voyant in Voyant.listeVoyants.values():
             voyant.desactivate()
         
 def setEnigmaMachine():
@@ -107,7 +135,7 @@ def keyPressed(event): #Lorsqu'une touche est pressée
             # texteInput.insert("end", l) #On insère la lettre au texte d'entrée
             Voyant.desactivate_all() #On desactive tous les voyant
             encryptedLetter = machine.encryptMessage(l) # On encrypte la lettre saisie
-            voyant = eval("voyant"+str(encryptedLetter)) # On trouve le voyant correspondant à la lettre cryptée
+            voyant = Voyant.listeVoyants[encryptedLetter] # On trouve le voyant correspondant à la lettre cryptée
             texteTraduit.insert("end", encryptedLetter) #On isère la lettre traduite au texte
             voyant.activate() #On allume le voyant
         rotorPosition1.set(machine.rotors.rotor1.position)
@@ -119,19 +147,19 @@ def keyPressed(event): #Lorsqu'une touche est pressée
 fen = Tk() # Création d'un objet fenêtre
 fen.title("Enigma Machine")
 fen.resizable(True, True) # Cette fenêtre peut être redimensionner
-fen.iconbitmap("res/icon.ico") # Set icon
+set_app_icon(fen)
 
 #* Full Screen
 pad = 0
 # .fengeometry("{0}x{1}+0+0".format(fen.winfo_screenwidth()-pad, fen.winfo_screenheight()-pad))
 # fen.attributes("-fullscreen", True) #On commence en full screnn
-fen.state("zoomed")
+maximize_window(fen)
 fen.bind("<F11>", toggle_fullscreen) # Se mettre en full screen
 fen.bind("<Escape>", end_fullscreen) # Enlever le full screen
 
 #Canvas
-fond = Canvas(fen, background=BG_FOND, width=fen.winfo_width(), height=fen.winfo_height())
-fond.place(x=0,y=0)
+fond = Canvas(fen, background=BG_FOND, highlightthickness=0)
+fond.place(relx=0, rely=0, relwidth=1, relheight=1)
 
 #* =================== Création des 26 voyants ===================
 FIRST_X_ROW = 300
@@ -176,6 +204,7 @@ rotorId3.set(listeRotorIds[2])
 omRotorId1 = OptionMenu(fen, rotorId1, *listeRotorIds)
 omRotorId2 = OptionMenu(fen, rotorId2, *listeRotorIds)
 omRotorId3 = OptionMenu(fen, rotorId3, *listeRotorIds)
+omRotorIds = (omRotorId1, omRotorId2, omRotorId3)
 # RotorPositions
 rotorPosition1 = IntVar()
 rotorPosition2 = IntVar()
@@ -186,6 +215,7 @@ rotorPosition3.set(listeRotorPositions[0])
 omRotorPosition1 = OptionMenu(fen, rotorPosition1, *listeRotorPositions)
 omRotorPosition2 = OptionMenu(fen, rotorPosition2, *listeRotorPositions)
 omRotorPosition3 = OptionMenu(fen, rotorPosition3, *listeRotorPositions)
+omRotorPositions = (omRotorPosition1, omRotorPosition2, omRotorPosition3)
 # ReflectoID
 reflectorId = StringVar()
 reflectorId.set(listeReflectorIds[0])
@@ -194,13 +224,11 @@ omRelflectorId = OptionMenu(fen, reflectorId, *listeReflectorIds)
 fond.create_text(150, 165, text="Rotor ID", font=FONT_LABELS)
 fond.create_text(150, 215, text="Position", font=FONT_LABELS)
 fond.create_text(150, 265, text="Pairs", font=FONT_LABELS)
-for i in range(3):
+for i, (omRotorId, omRotorPosition) in enumerate(zip(omRotorIds, omRotorPositions)):
     fond.create_text(350+i*100, 80, text=str(i+1), font=FONT_LABELS)
     # Rotor ID OM
-    omRotorId = eval("omRotorId"+str(i+1))
     omRotorId.place(x=330+i*100, y=150)
     # RotorPosition OM
-    omRotorPosition = eval("omRotorPosition"+str(i+1))
     omRotorPosition.place(x=330+i*100, y=200)
 
 entryPairs = Entry(fen, width=19, font=("Helvetica", 18, "bold"))
