@@ -1,155 +1,153 @@
 # Enigma
 
-Simulateur pédagogique d'une machine **Enigma** écrit en Python. Le projet propose :
+Un simulateur des machines de chiffrement **Enigma I, M3 et M4**, en Python pur, avec une
+interface graphique qui montre le chemin du courant à chaque frappe.
 
-- une interface graphique Tkinter pour configurer la machine et chiffrer au clavier ;
-- une API Python légère utilisable sans interface ;
-- des rotors I à VIII, BETA et GAMMA, plusieurs réflecteurs et un plugboard.
+![L'interface : rotors, lampes, clavier, tableau de connexions et chemin du courant](docs/interface.png)
 
-> Ce projet est destiné à l'apprentissage. Enigma est cryptographiquement obsolète : ne l'utilisez pas pour protéger des données réelles.
+Le simulateur est compatible avec les vraies machines : la suite de tests déchiffre trois messages
+d'époque, dont un message de l'opération Barbarossa (1941) et celui du sous-marin U-264 (1942).
 
-## Prérequis
+## Démarrage
 
-- Python 3.7 ou plus récent ;
-- Tkinter pour utiliser l'interface graphique.
-
-Le moteur de chiffrement et les tests n'ont aucune dépendance Python externe.
-
-### Tkinter selon le système
-
-| Système | Installation |
-| --- | --- |
-| Windows | Inclus avec l'installateur Python officiel. |
-| macOS | Inclus avec Python.org ; vérifier avec `python3 -m tkinter`. |
-| Debian/Ubuntu | `sudo apt install python3-tk` |
-| Fedora | `sudo dnf install python3-tkinter` |
-
-## Installation et lancement
-
-Clonez le dépôt, placez-vous à sa racine, puis activez un environnement virtuel.
+Avec [uv](https://docs.astral.sh/uv/), qui installe aussi une version de Python munie de Tkinter :
 
 ```bash
 git clone https://github.com/hubert-ld/Enigma.git
 cd Enigma
-python3 -m venv .venv
-source .venv/bin/activate
-python Application.py
+uv run enigma
 ```
 
-Sous Windows PowerShell, l'activation est :
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-python Application.py
-```
-
-Dans l'environnement de développement de ce projet, l'environnement déjà disponible sur le bureau peut être activé ainsi :
+Sans uv, il faut Python 3.10 ou plus récent :
 
 ```bash
-source ~/Desktop/ml-env/bin/activate
-python Application.py
+pip install .
+enigma
 ```
 
-L'application peut aussi être lancée depuis un autre répertoire :
+Le projet n'a aucune dépendance à l'exécution. Si Tkinter manque, installez `python3-tk`
+(Debian, Ubuntu), `python3-tkinter` (Fedora) ou `python-tk` (Homebrew).
+
+## L'interface
+
+- **Chiffrer** : tapez au clavier, ou cliquez sur les touches. La lampe allumée donne la lettre
+  chiffrée.
+- **Choisir la machine** : le bouton « Modèle » passe de trois rotors (I / M3) à quatre (M4). Les
+  menus changent les rotors et le réflecteur.
+- **Régler la clé** : les flèches tournent les rotors, les boutons − et + règlent les anneaux.
+- **Câbler le tableau** : cliquez deux lettres pour les relier, puis l'une d'elles pour retirer
+  le câble.
+- **Déchiffrer** : « Déchiffrer la sortie » ramène les rotors au départ et repasse le résultat dans
+  la machine. Le message d'origine réapparaît.
+
+Changer un réglage commence un nouveau message. `Échap` revient à la position de départ, et
+`Ctrl`/`Cmd` + `C` et `V` copient la sortie ou chiffrent le presse-papiers.
+
+## En ligne de commande
+
+Le début du message Barbarossa, avec sa clé d'origine :
 
 ```bash
-python /chemin/vers/Enigma/Application.py
+uv run enigma "EDPUD NRGYS ZRCXN UYTPO" --rotors "II IV V" --reflector "UKW B" \
+  --rings "02 21 12" --positions BLA --plugs "AV BS CG DL FU HZ IN KM OW RX"
+# AUFKL XABTE ILUNG XVONX
 ```
 
-Les ressources optionnelles sont résolues relativement au script ; l'absence d'icône ne bloque donc pas le démarrage.
+« Aufklärungsabteilung von… », soit « unité de reconnaissance de… ». `X` sert de séparateur.
+Avec `-` à la place du texte, la commande lit l'entrée standard.
 
-## Utiliser l'interface graphique
-
-![Interface graphique Enigma](gui.png)
-
-1. Choisissez les trois rotors, leur position initiale (de `0` à `25`) et le réflecteur.
-2. Saisissez les connexions du plugboard, par exemple `AV BS CG`. Une paire `AA` est acceptée comme connexion neutre.
-3. Cliquez sur **SET** pour appliquer la configuration.
-4. Appuyez sur **F1**, puis tapez des lettres. La sortie apparaît à droite et le voyant correspondant s'allume.
-
-Raccourcis :
-
-| Touche | Action |
-| --- | --- |
-| F1 | Démarrer le chiffrement |
-| F2 | Arrêter le chiffrement |
-| F11 | Passer en plein écran |
-| Échap | Quitter le plein écran |
-| RESET | Revenir à la dernière configuration appliquée avec SET |
-
-La fenêtre est maximisée avec une stratégie compatible Windows, macOS et Linux. Son apparence peut toutefois varier légèrement selon le gestionnaire de fenêtres et les polices installées.
-
-## Utilisation comme bibliothèque
-
-Le moteur est exposé par `EnigmaMachine`. Les positions sont des indices alphabétiques : `0` correspond à `A`, `1` à `B`, etc.
+## En Python
 
 ```python
-from EnigmaMachine import EnigmaMachine
-from package.Plugboard import Plugboard
+from enigma import EnigmaMachine
 
 machine = EnigmaMachine(
-    ["II", "IV", "V"],
+    ["II", "IV", "V"],  # de gauche à droite : le rotor rapide est le dernier
     "UKW B",
-    Plugboard.stringToListTuples("AV BS CG DL FU HZ IN KM OW RX"),
-    [2, 21, 12],
+    rings="BUL",  # Ringstellung 02 21 12
+    positions="BLA",  # lettres visibles dans les fenêtres
+    plugboard="AV BS CG DL FU HZ IN KM OW RX",
 )
+secret = machine.encipher("BONJOUR")
 
-encrypted = machine.encryptMessage("HELLO")
-print(encrypted)  # PLXHU
-
-# Pour déchiffrer, recréer une machine avec la même configuration.
-decoded = EnigmaMachine(
-    ["II", "IV", "V"],
-    "UKW B",
-    Plugboard.stringToListTuples("AV BS CG DL FU HZ IN KM OW RX"),
-    [2, 21, 12],
-).encryptMessage(encrypted)
-print(decoded)  # HELLO
+machine.reset()  # retour à BLA
+machine.encipher(secret)  # 'BONJOUR'
 ```
 
-`encryptMessage()` met les lettres en majuscules, avance les rotors avant chaque lettre et conserve les espaces, chiffres et signes de ponctuation. `encryptLetter()` ne fait pas avancer les rotors ; il attend une seule lettre de `A` à `Z`.
+Les caractères autres que A-Z sont recopiés sans faire avancer les rotors.
 
-## Configuration
-
-| Paramètre | Valeurs / format |
+| Pièce | Choix |
 | --- | --- |
-| Rotors | `I` à `VIII`, `BETA`, `GAMMA` ; exactement trois identifiants |
-| Réflecteurs | `UKW A`, `UKW B`, `UKW C`, `UKW BRUNO`, `UKW CASAR` |
-| Positions | Trois entiers de `0` à `25` |
-| Plugboard | Jusqu'à 10 paires séparées par des espaces, par exemple `AV BS CG` |
+| Rotors | `I` à `VIII` |
+| Quatrième rotor (M4) | `BETA`, `GAMMA` |
+| Réflecteurs à trois rotors | `UKW A`, `UKW B`, `UKW C` |
+| Réflecteurs de la M4 | `UKW BRUNO`, `UKW CASAR` |
 
-Chaque lettre du plugboard ne peut appartenir qu'à une seule paire. Les configurations invalides signalent désormais une `ValueError` explicite.
+Un montage impossible, comme deux fois le même rotor ou une lettre branchée deux fois, lève une
+`ValueError`.
 
-## Architecture
-
-```text
-Application.py       Interface Tkinter
-EnigmaMachine.py     Orchestration du chiffrement
-package/Rotors.py    Rotors et avance mécanique
-package/Reflector.py Réflecteurs
-package/Plugboard.py Connexions du plugboard
-tests/               Tests unitaires standard-library
-```
-
-Le chemin d'une lettre est :
+## Comment ça marche
 
 ```text
-plugboard → rotors (aller) → réflecteur → rotors (retour) → plugboard
+clavier → tableau → rotors (droite à gauche) → réflecteur → rotors (gauche à droite) → tableau → lampe
 ```
 
-## Tests
+1. **Chaque frappe fait d'abord avancer les rotors**, puis le courant passe. Une même lettre est donc
+   chiffrée différemment à chaque fois.
+2. **Le réflecteur renvoie le courant** par un autre chemin. Chiffrer et déchiffrer sont ainsi la même
+   opération, mais aucune lettre ne peut être chiffrée en elle-même. Cette faiblesse a aidé Bletchley
+   Park à casser le code.
+3. **Le rotor central peut avancer deux fois de suite.** Cette anomalie mécanique, le « double pas »,
+   est reproduite : `ADU → ADV → AEW → BFX`.
 
-Après avoir activé l'environnement virtuel, lancez :
+### Organisation du code
+
+Le projet est né en 2020 comme exercice de programmation orientée objet. Chaque pièce de la machine
+est une classe :
+
+| Fichier | Rôle |
+| --- | --- |
+| [`catalog.py`](src/enigma/catalog.py) | Câblages et encoches historiques |
+| [`components.py`](src/enigma/components.py) | `Rotor`, `Reflector`, `Plugboard` |
+| [`machine.py`](src/enigma/machine.py) | `EnigmaMachine` : assemblage, avance des rotors, chiffrement |
+| [`gui.py`](src/enigma/gui.py) | Interface Tkinter |
+| [`cli.py`](src/enigma/cli.py) | Commande `enigma` |
+
+### Performance
+
+Le moteur chiffre environ 3 millions de lettres par seconde sur un Mac Apple Silicon, soit une
+dizaine de fois plus que la version 1 :
+
+- les deux sens de traversée d'un rotor sont précalculés pour ses 26 positions ;
+- tout ce qui se trouve à gauche du rotor rapide est condensé en une seule table, recalculée
+  seulement quand un rotor lent bouge, soit environ une frappe sur 26.
+
+## Développement
 
 ```bash
-python -m unittest discover -v
+uv run pytest
+uv run ruff check
 ```
 
-La suite vérifie un vecteur de configuration reproductible, la réversibilité du chiffrement, l'avance et le reset des rotors, la conservation des caractères non alphabétiques, ainsi que la validation des paramètres.
+## Ce qui change depuis la version 1
 
-## Limitations
+La version 1 savait déchiffrer ses propres messages, mais **pas ceux d'une vraie Enigma**. Ses
+câblages étaient justes, sa mécanique non :
 
-- Le simulateur emploie trois rotors actifs : les rotors BETA et GAMMA sont sélectionnables mais le modèle M4 à quatre rotors fixes n'est pas implémenté.
-- Les réglages historiques complets (Ringstellung, indicateurs, procédures de clés) ne sont pas modélisés.
-- L'algorithme d'entraînement des rotors est une simulation pédagogique ; il ne faut pas l'utiliser pour prétendre reproduire toutes les variantes historiques d'Enigma.
-- Les réglages de l'interface ne sont pas sauvegardés entre les sessions.
+- les rotors tournaient à l'envers ;
+- ils entraînaient leur voisin au mauvais moment, et une fois de trop au passage par `A` ;
+- le double pas était incorrect ;
+- le rotor rapide était à gauche, et les anneaux n'existaient pas.
+
+Un message chiffré avec la version 1 ne se déchiffre donc pas avec la version 2. L'API a aussi changé :
+`from enigma import EnigmaMachine` remplace l'ancien module, et `encipher` remplace `encryptMessage`.
+
+## Limites
+
+Le réflecteur recâblable `UKW D`, l'`Uhr` et les modèles commerciaux ne sont pas simulés. Enigma est
+cassée depuis les années 1930 : ne l'utilisez pas pour protéger de vraies données.
+
+## Sources
+
+- [Crypto Museum : câblages des rotors](https://www.cryptomuseum.com/crypto/enigma/wiring.htm)
+- [Wikipédia : Enigma rotor details](https://en.wikipedia.org/wiki/Enigma_rotor_details)

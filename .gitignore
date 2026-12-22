@@ -1,9 +1,15 @@
+# Python
 __pycache__/
 *.py[cod]
-*$py.class
-.pytest_cache/
-.coverage
-htmlcov/
 .venv/
-venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Système
 .DS_Store
+
+# Fichiers de la v1 conservés en local (exécutable Windows, icônes)
+archive-v1/
